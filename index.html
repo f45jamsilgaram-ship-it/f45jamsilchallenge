@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F45 JAMSIL C49 CHALLENGE</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #ffffff;
+      margin: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #002868;
+      font-weight: 900;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: auto;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 12px;
+      margin: 6px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 15px;
+    }
+
+    button {
+      background: #002868;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    button:hover { background: #001a4d; }
+
+    .filter-box {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .filter-btn {
+      padding: 8px 12px;
+      margin: 3px;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid #002868;
+      background: white;
+      color: #002868;
+      font-weight: 700;
+    }
+
+    .filter-btn.active {
+      background: #002868;
+      color: #fff;
+    }
+
+    .ranking-box {
+      margin-top: 30px;
+      padding: 20px;
+      border-radius: 12px;
+      background: #f3f3f3;
+    }
+
+    .rank-card {
+      background: white;
+      margin-bottom: 12px;
+      padding: 15px;
+      border-radius: 12px;
+      border-left: 6px solid #BF0A30;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+
+    .rank-header {
+      font-size: 18px;
+      font-weight: 900;
+      color: #002868;
+      margin-bottom: 6px;
+    }
+
+    .stats {
+      font-size: 14px;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    .positive { color: #0a7b0a; font-weight: 700; }
+    .negative { color: #d00000; font-weight: 700; }
+
+    .delete-btn {
+      background:#BF0A30;
+      color:white;
+      padding:6px 10px;
+      border:none;
+      cursor:pointer;
+      float:right;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .delete-btn:hover { background:#8f0826; }
+  </style>
+
+</head>
+
+<body>
+  <h1>F45 JAMSIL C49 CHALLENGE</h1>
+
+  <div class="container">
+
+    <!-- 입력 폼 -->
+    <form id="inputForm">
+      <select id="team" required>
+        <option value="">팀 선택</option>
+        <option value="Team 가람">Team 가람</option>
+        <option value="Team 태호">Team 태호</option>
+        <option value="Team JK">Team JK</option>
+        <option value="Team 선우">Team 선우</option>
+      </select>
+
+      <input id="name" placeholder="이름" required />
+      <input id="bfFat" type="number" step="0.1" placeholder="Before 체지방률 (%)" required />
+      <input id="bfM" type="number" step="0.1" placeholder="Before 골격근량 (kg)" required />
+      <input id="afFat" type="number" step="0.1" placeholder="After 체지방률 (%)" required />
+      <input id="afM" type="number" step="0.1" placeholder="After 골격근량 (kg)" required />
+
+      <button type="submit">저장</button>
+    </form>
+
+    <!-- 필터 -->
+    <div class="filter-box">
+      <button class="filter-btn active" data-team="전체" onclick="setFilter('전체')">전체</button>
+      <button class="filter-btn" data-team="Team 가람" onclick="setFilter('Team 가람')">Team 가람</button>
+      <button class="filter-btn" data-team="Team 태호" onclick="setFilter('Team 태호')">Team 태호</button>
+      <button class="filter-btn" data-team="Team JK" onclick="setFilter('Team JK')">Team JK</button>
+      <button class="filter-btn" data-team="Team 선우" onclick="setFilter('Team 선우')">Team 선우</button>
+    </div>
+
+    <!-- 순위 -->
+    <div class="ranking-box">
+      <h3 style="color:#002868; font-weight:800;">전체 순위</h3>
+      <div id="rankingList"></div>
+    </div>
+
+  </div>
+
+  <!-- Firebase CDN (ES Module No) -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+  <script>
+    // Firebase 설정
+    const firebaseConfig = {
+      apiKey: "AIzaSyCpaQHOfyM9NZ5PwFQAzdjqX6Q3y2gxjQc",
+      authDomain: "f45-jamsil-c49-challenge.firebaseapp.com",
+      databaseURL: "https://f45-jamsil-c49-challenge-default-rtdb.firebaseio.com/",
+      projectId: "f45-jamsil-c49-challenge",
+      storageBucket: "f45-jamsil-c49-challenge.firebasestorage.app",
+      messagingSenderId: "915528485204",
+      appId: "1:915528485204:web:f29f55bff0785b16aa20c1",
+      measurementId: "G-T1EVEDE7Q2"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const rankRef = db.ref("rankings");
+
+    function calcScore(bfFat, afFat, bfM, afM) {
+      const fatLoss = Math.max(0, bfFat - afFat) * 10;
+      const mGain = Math.max(0, afM - bfM) * 20;
+      return fatLoss + mGain;
+    }
+
+    let globalData = [];
+    let currentFilter = "전체";
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("inputForm");
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const team = document.getElementById("team").value;
+        const name = document.getElementById("name").value;
+        const bfFat = parseFloat(document.getElementById("bfFat").value);
+        const bfM = parseFloat(document.getElementById("bfM").value);
+        const afFat = parseFloat(document.getElementById("afFat").value);
+        const afM = parseFloat(document.getElementById("afM").value);
+
+        const score = calcScore(bfFat, afFat, bfM, afM);
+
+        rankRef.push({
+          team, name, bfFat, afFat, bfM, afM, score
+        });
+
+        form.reset();
+      });
+
+      rankRef.on("value", snapshot => {
+        const data = snapshot.val();
+        globalData = data
+          ? Object.entries(data).map(([id, v]) => ({ id, ...v }))
+          : [];
+
+        globalData.sort((a, b) => b.score - a.score);
+        renderList();
+      });
+    });
+
+    function renderList() {
+      const listBox = document.getElementById("rankingList");
+      listBox.innerHTML = "";
+
+      let filtered = globalData;
+      if (currentFilter !== "전체") {
+        filtered = filtered.filter(item => item.team === currentFilter);
+      }
+
+      filtered.forEach((item, i) => {
+        const fatChange = (item.bfFat - item.afFat).toFixed(1);
+        const muscleChange = (item.afM - item.bfM).toFixed(1);
+
+        const fatClass = fatChange > 0 ? "positive" : (fatChange < 0 ? "negative" : "");
+        const muscleClass = muscleChange > 0 ? "positive" : (muscleChange < 0 ? "negative" : "");
+
+        const card = document.createElement("div");
+        card.className = "rank-card";
+
+        card.innerHTML = `
+          <div class="rank-header">
+            ${i + 1}위 — [${item.team}] ${item.name}
+            <button class="delete-btn" data-id="${item.id}">삭제</button>
+          </div>
+
+          <div class="stats">
+            <strong>점수:</strong> ${item.score.toFixed(1)}점 <br><br>
+
+            <strong>체지방:</strong><br>
+            ${item.bfFat}% → ${item.afFat}%  
+            (<span class="${fatClass}">${fatChange}%</span>)<br><br>
+
+            <strong>근육량:</strong><br>
+            ${item.bfM}kg → ${item.afM}kg 
+            (<span class="${muscleClass}">${muscleChange}kg</span>)
+          </div>
+        `;
+
+        listBox.appendChild(card);
+      });
+
+      document
+        .querySelectorAll(".delete-btn")
+        .forEach(btn => btn.addEventListener("click", () => {
+          rankRef.child(btn.dataset.id).remove();
+        }));
+    }
+
+    function setFilter(team) {
+      currentFilter = team;
+      document
+        .querySelectorAll(".filter-btn")
+        .forEach(b => b.classList.toggle("active", b.dataset.team === team));
+      renderList();
+    }
+  </script>
+
+</body>
+</html>
